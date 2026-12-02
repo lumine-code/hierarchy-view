@@ -444,7 +444,7 @@ describe("hierarchy-view", () => {
     expect(names(view)).toEqual(["alpha"]);
   });
 
-  it("no-ops with an info notification when the session lacks hierarchy-view support", async () => {
+  it("shows an empty state when the session lacks hierarchy-view support", async () => {
     session.capabilities = {};
     lumine.notifications.clear();
     lumine.commands.dispatch(lumine.views.getView(editor), "hierarchy-view:incoming-calls");
@@ -452,7 +452,8 @@ describe("hierarchy-view", () => {
     const notification = await waitFor(() => lumine.notifications.getNotifications()[0]);
     expect(notification.getType()).toBe("info");
     expect(notification.getMessage()).toContain("does not support call hierarchy");
-    expect(mainModule.view).toBeNull();
+    expect(mainModule.view.list.textContent).toBe(notification.getMessage());
+    expect(mainModule.view.list.querySelector(".dock-loading")).toBeNull();
     expect(session.request).not.toHaveBeenCalled();
   });
 
@@ -534,7 +535,8 @@ describe("hierarchy-view", () => {
 
     const notification = await waitFor(() => lumine.notifications.getNotifications()[0]);
     expect(notification.getMessage()).toBe("The Stub Server does not support type hierarchy.");
-    expect(mainModule.view).toBeNull();
+    expect(mainModule.view.list.textContent).toBe(notification.getMessage());
+    expect(mainModule.view.list.querySelector(".dock-loading")).toBeNull();
 
     const view = await showIncoming();
     expect(names(view)).toEqual(["alpha"]);
@@ -585,7 +587,8 @@ describe("hierarchy-view", () => {
     expect(notification.getMessage()).toBe(
       "No language server for this file supports call hierarchy.",
     );
-    expect(mainModule.view).toBeNull();
+    expect(mainModule.view.list.textContent).toBe(notification.getMessage());
+    expect(mainModule.view.list.querySelector(".dock-loading")).toBeNull();
   });
 
   it("notifies when no language server is attached at all", async () => {
@@ -595,7 +598,8 @@ describe("hierarchy-view", () => {
 
     const notification = await waitFor(() => lumine.notifications.getNotifications()[0]);
     expect(notification.getMessage()).toBe("No language server is active for this file.");
-    expect(mainModule.view).toBeNull();
+    expect(mainModule.view.list.textContent).toBe(notification.getMessage());
+    expect(mainModule.view.list.querySelector(".dock-loading")).toBeNull();
   });
 
   it("notifies when the server finds no symbol at the cursor", async () => {
@@ -606,6 +610,7 @@ describe("hierarchy-view", () => {
     const notification = await waitFor(() => lumine.notifications.getNotifications()[0]);
     expect(notification.getType()).toBe("info");
     expect(notification.getMessage()).toBe("No symbol at cursor");
-    expect(mainModule.view).toBeNull();
+    expect(mainModule.view.list.textContent).toBe(notification.getMessage());
+    expect(mainModule.view.list.querySelector(".dock-loading")).toBeNull();
   });
 });

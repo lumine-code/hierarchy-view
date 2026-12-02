@@ -137,51 +137,36 @@ describe("Hierarchy View request ownership", () => {
     expect(view.root.children).toBeNull();
   });
 
-  it("does not reveal a replacement view when an older open completes after close", async () => {
-    const view = main.getView();
-    const completion = deferred();
-    const open = lumine.workspace.open.bind(lumine.workspace);
-    let opened;
-    const pendingOpen = spyOn(lumine.workspace, "open").and.callFake(async (...args) => {
-      opened = await open(...args);
-      await completion.promise;
-      return opened;
-    });
-    const pending = view.show();
-    await conditionPromise(() => opened === view);
+  it("shows loading immediately without focusing and never reveals a replacement after close", async () => {
+    const response = deferred();
+    session.request.and.returnValue(response.promise);
+    const editorElement = lumine.views.getView(editor);
+    editorElement.focus();
+    const focused = document.activeElement;
+    const pending = main.showHierarchy("call", "up");
+    const view = main.view;
+    expect(view.list.querySelector(".dock-loading")).not.toBeNull();
+    expect(lumine.workspace.paneContainerForItem(view).isVisible()).toBeTrue();
+    expect(document.activeElement).toBe(focused);
     await lumine.workspace.paneForItem(view).destroyItem(view, true);
-    pendingOpen.and.callFake(open);
     const replacement = main.getView();
-    await replacement.showItem(session, root, "call", "up");
-    const dock = lumine.workspace.paneContainerForURI(replacement.getURI());
+    replacement.showItem(session, root, "call", "up");
+    const dock = lumine.workspace.paneContainerForItem(replacement);
     dock.hide();
-    completion.resolve();
+    response.resolve([root]);
     await pending;
 
-    expect(dock.isVisible()).toBe(false);
+    expect(dock.isVisible()).toBeFalse();
     expect(lumine.workspace.paneForItem(replacement)).toBeDefined();
+    expect(replacement.root.item).toBe(root);
   });
 
-  it("ignores an open failure that belongs to a destroyed view", async () => {
-    const view = main.getView();
-    const completion = deferred();
-    spyOn(lumine.workspace, "open").and.returnValue(completion.promise);
-    const result = view.show().then(
-      () => null,
-      (error) => error,
-    );
-    view.destroy();
-    completion.reject(new Error("retired open"));
-
-    expect(await result).toBeNull();
-  });
-
-  it("preserves a current open failure", async () => {
+  it("preserves a current open failure", () => {
     const view = main.getView();
     const error = new Error("current open failed");
-    spyOn(lumine.workspace, "open").and.rejectWith(error);
+    spyOn(lumine.workspace, "showDockItem").and.throwError(error);
 
-    await expectAsync(view.show()).toBeRejectedWith(error);
+    expect(() => view.show()).toThrow(error);
   });
 
   it("retires expansion before an asynchronous pane close completes during deactivation", async () => {

@@ -97,23 +97,19 @@ describe("Hierarchy requests across a None round trip", () => {
     await obsolete;
     expect(main.view.root.item.name).toBe("fresh");
   });
-  it("does not leave a stale tree when opening outlives the source mode", async () => {
-    const opening = held();
-    const open = lumine.workspace.open.bind(lumine.workspace);
-    let opened;
-    spyOn(lumine.workspace, "open").and.callFake(async (...args) => {
-      opened = await open(...args);
-      await opening.promise;
-      return opened;
-    });
+  it("clears loading and ignores a pending result after the source mode changes", async () => {
+    const preparing = held();
+    session.request.and.returnValue(preparing.promise);
     const obsolete = main.showHierarchy("call", "up");
-    await conditionPromise(() => Boolean(opened));
     const view = main.view;
-    roundtrip();
-    opening.resolve();
-    await obsolete;
+    expect(lumine.workspace.paneForItem(view)).toBeDefined();
+    expect(view.list.querySelector(".dock-loading")).not.toBeNull();
     await flush();
+    roundtrip();
+    preparing.resolve([root]);
+    await obsolete;
     expect(view.root).toBeNull();
-    expect(lumine.workspace.paneForItem(view)).toBeUndefined();
+    expect(view.list.querySelector(".dock-loading")).toBeNull();
+    expect(lumine.workspace.paneForItem(view)).toBeDefined();
   });
 });
