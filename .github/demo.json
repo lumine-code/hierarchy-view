@@ -1,9 +1,9 @@
 {
   "title": "hierarchy-view",
   "description": "Explore the incoming calls of a TypeScript function.",
-  "recordedOn": "2026-11-28",
-  "sourceRevision": "c035705b09c99135d10e98651a102b45663426a9",
-  "themeSourceRevision": "2302efb349b261bfa8427e96c00d38a90ff8f364",
+  "recordedOn": "2026-12-05",
+  "sourceRevision": "c9dfcbd9f6b1d0fb2bd81ad970e46ef9be09ae6b",
+  "themeSourceRevision": "05c7497fc4dfefd5a6968ee12b0f607774621124",
   "mode": "normal",
   "fontSettings": "default",
   "scenario": "demo.js",
@@ -11,8 +11,8 @@
   "environment": {
     "platform": "win32",
     "arch": "x64",
-    "electron": "45.5.0",
-    "chrome": "156.0.8078.109",
+    "electron": "45.6.1",
+    "chrome": "156.0.8078.129",
     "devicePixelRatio": 1,
     "locale": "en-GB",
     "fontFamily": "Fira Code, Menlo, DejaVu Sans Mono, Consolas, monospace",
@@ -24,64 +24,64 @@
   "privacy": { "version": 1, "location": "workspace-scratch", "textChecked": true },
   "sources": {
     "editor": {
-      "revision": "3cdc594dfd5fadf7a8ed8a0fb52b1a136c348a3c",
-      "dirty": true,
-      "workingTreeHash": "aa0ef368575b505f538d18a75760bd6d02511034e95643ae0fe4629383a05cc1"
+      "revision": "87d7c4ffca377b42666789470e3aab1ce6c6ab4f",
+      "dirty": false,
+      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "package": {
-      "revision": "c035705b09c99135d10e98651a102b45663426a9",
-      "dirty": true,
-      "workingTreeHash": "0b859e766f8c08e85396aab19e4a587234e6f15a495ca1440ae6baf4e153978d"
+      "revision": "c9dfcbd9f6b1d0fb2bd81ad970e46ef9be09ae6b",
+      "dirty": false,
+      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "hierarchy-view": {
-      "revision": "c035705b09c99135d10e98651a102b45663426a9",
-      "dirty": true,
-      "workingTreeHash": "0b859e766f8c08e85396aab19e4a587234e6f15a495ca1440ae6baf4e153978d"
+      "revision": "c9dfcbd9f6b1d0fb2bd81ad970e46ef9be09ae6b",
+      "dirty": false,
+      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "diagnostics": {
-      "revision": "fa27d79ce5c4767aedebcdc6eaba999c4a0cd1c9",
-      "dirty": true,
-      "workingTreeHash": "870ebea27fb47dd07bf1e0ce7c4c16228ef326f5426700a8da5c019149e6c290"
+      "revision": "dec2f768474597c4726933c539f4b2629bd831cc",
+      "dirty": false,
+      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "documentation-view": {
-      "revision": "d4bcc1256c5fda98a6bc175b292e4c05c0240f71",
-      "dirty": true,
-      "workingTreeHash": "48363f954650a094ed47f317ab96160bc7dc4782e4321d0cab118780b90b1a13"
+      "revision": "4dd7f5a145527c86f59b1279f52c8badab2f1950",
+      "dirty": false,
+      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "hover": {
-      "revision": "a004ff146dfbbd65ce16c308097220369651bacd",
-      "dirty": true,
-      "workingTreeHash": "6ee7ef3a8bb08af6900b2305ae184f7eb4ffa7a17f9b8d635d2bb418085373af"
+      "revision": "9af1f2eb24ff57343c701c54422a48f044443f16",
+      "dirty": false,
+      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "ide": {
-      "revision": "1ea5bf1ba7701b29c888e92e15ae04889eb42428",
+      "revision": "cc4248bc1821011ae68618762aeea152099b3b30",
       "dirty": false,
       "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "ide-typescript": {
-      "revision": "af5d3d4f176c649cdad86355309c220f0fad48cd",
+      "revision": "9f90a27f2881f5bf332bb3db19a1d188dd3b7f74",
       "dirty": false,
       "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "language-typescript": {
-      "revision": "0ba18f8a437cf8d28aeacf0cdd6da922078422bd",
+      "revision": "3da0d31d87befa42bd1750fbbef797fdb9f98db5",
       "dirty": false,
       "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "linter": {
-      "revision": "5e014dacba09679d841731c0a505518326784fd2",
+      "revision": "44f9313895ae698665d8f08732f08dfc0b2c268e",
       "dirty": false,
       "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "marker": {
-      "revision": "cafb4c052fc295b6a4e8dfd56acde8bf4fa14179",
+      "revision": "5ff6bf4baad850d5aafd13cf3b53f861c41c527f",
       "dirty": false,
       "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "one-theme": {
-      "revision": "2302efb349b261bfa8427e96c00d38a90ff8f364",
-      "dirty": true,
-      "workingTreeHash": "b6ee5bef3d3236a2db8c1f2429210f44e2fdc70d7ebe0b3aeade945bde8d3ff5"
+      "revision": "05c7497fc4dfefd5a6968ee12b0f607774621124",
+      "dirty": false,
+      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     }
   },
   "fixtures": [
@@ -100,14 +100,14 @@
       "label": "Explore the incoming calls of a TypeScript function.",
       "width": 1150,
       "height": 600,
-      "sha256": "bf2bc3445ad3e2cb469d20b39009b3a0efad9890aaf5a8135cc54e5e509bb0bc"
+      "sha256": "7171c3f037b72c347ae714be1570a01f009df4e2d49e06b83495884082fec310"
     },
     {
       "file": "demo-2.png",
       "label": "Explore the outgoing calls of a TypeScript function.",
       "width": 1150,
       "height": 600,
-      "sha256": "f0301979f1f6c8d26bd98189eca5ab06f70c22131fd48e4c47e6f64063fa90cf"
+      "sha256": "f2b6fbc59dadcb3220093285276994bf3b3244b9fce236a30e67f9713fe429ca"
     }
   ]
 }
