@@ -317,40 +317,49 @@ describe("hierarchy-view", () => {
 
   it("reveals transient chrome for confirmation without scrolling the hierarchy", async () => {
     const view = await showIncoming();
-    await expandRoot(view);
+    // Give the real scrollport its own layout, independent of dock visibility
+    // and the height of tree rows in the current theme.
+    const viewport = document.createElement("div");
+    viewport.style.cssText = "position: fixed; top: 0; left: -1000px; width: 360px; height: 120px";
+    jasmine.attachToDOM(viewport);
+    viewport.appendChild(view.element);
     view.element.style.width = "360px";
     view.element.style.height = "120px";
     const list = view.list;
     list.style.flex = "0 0 28px";
     list.style.height = "28px";
-    list.style.minWidth = "320px";
+    list.style.overflowY = "auto";
+    list.firstElementChild.style.minHeight = "96px";
     const controller = lumine.scrollbars.attach(list, {
       kind: "panel",
       layout: "overlay",
       policy: "hover",
     });
-    await waitFor(
-      () =>
-        view.element.isConnected &&
-        view.element.clientWidth > 0 &&
-        view.element.clientHeight > 0 &&
-        list.clientWidth > 0 &&
-        list.clientHeight > 0 &&
-        list.scrollHeight > list.clientHeight &&
-        controller.publicGeometry?.canScrollVertically &&
-        controller.geometry.visible,
-    );
-    const position = [list.scrollTop, list.scrollLeft];
-    const reveal = spyOn(lumine.scrollbars, "reveal").and.callThrough();
-    const open = spyOn(lumine.workspace, "open");
+    try {
+      expect(list.clientWidth).toBeGreaterThan(0);
+      expect(list.clientHeight).toBeGreaterThan(0);
+      expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+      list.scrollTop = 16;
+      await waitFor(
+        () => controller.publicGeometry?.canScrollVertically && controller.geometry.visible,
+      );
+      const position = [list.scrollTop, list.scrollLeft];
+      expect(position[0]).toBe(16);
+      expect(controller.layer.classList.contains("is-revealed")).toBeFalse();
+      const reveal = spyOn(lumine.scrollbars, "reveal").and.callThrough();
+      const open = spyOn(lumine.workspace, "open");
 
-    await lumine.commands.dispatch(view.element, "core:confirm");
+      await lumine.commands.dispatch(view.element, "core:confirm");
 
-    expect(open).toHaveBeenCalled();
-    expect(reveal).toHaveBeenCalledOnceWith(list);
-    expect(reveal.calls.mostRecent().returnValue).toBeTrue();
-    expect(controller.layer.classList.contains("is-revealed")).toBeTrue();
-    expect([list.scrollTop, list.scrollLeft]).toEqual(position);
+      expect(open).toHaveBeenCalled();
+      expect(reveal).toHaveBeenCalledOnceWith(list);
+      expect(reveal.calls.mostRecent().returnValue).toBeTrue();
+      expect(controller.layer.classList.contains("is-revealed")).toBeTrue();
+      expect([list.scrollTop, list.scrollLeft]).toEqual(position);
+    } finally {
+      controller.dispose();
+      viewport.remove();
+    }
   });
 
   it("does not reveal for confirmation without a selected node or for background rendering", async () => {
