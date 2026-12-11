@@ -99,10 +99,12 @@ describe("Hierarchy View request ownership", () => {
       method === "callHierarchy/incomingCalls" ? response.promise : Promise.resolve([]),
     );
     const pending = view.expand(view.root);
+    const { signal } = session.request.calls.mostRecent().args[2];
     view.setDirection("down");
+    expect(signal.aborted).toBeTrue();
     await view.expand(view.root);
-    response.resolve(children());
     await pending;
+    response.resolve(children());
 
     expect(view.nodes.size).toBe(1);
     expect(view.root.leaf).toBe(true);
@@ -111,6 +113,54 @@ describe("Hierarchy View request ownership", () => {
       "callHierarchy/incomingCalls",
       "callHierarchy/outgoingCalls",
     ]);
+  });
+
+  it("keeps sibling expansions independent and aborts unfinished work when replacing the tree", async () => {
+    const view = await showRoot();
+    session.request.and.resolveTo([...children("first"), ...children("second")]);
+    await view.expand(view.root);
+    const [first, second] = view.root.children;
+    const firstResponse = deferred();
+    const secondResponse = deferred();
+    session.request.and.returnValues(firstResponse.promise, secondResponse.promise);
+    const firstExpansion = view.expand(first);
+    const firstSignal = session.request.calls.mostRecent().args[2].signal;
+    const secondExpansion = view.expand(second);
+    const secondSignal = session.request.calls.mostRecent().args[2].signal;
+    expect(firstSignal).not.toBe(secondSignal);
+
+    firstResponse.resolve(children("first child"));
+    await firstExpansion;
+    expect(first.children[0].item.name).toBe("first child");
+    expect(secondSignal.aborted).toBeFalse();
+
+    view.showItem(session, { ...root, name: "replacement" }, "call", "up");
+    expect(firstSignal.aborted).toBeFalse();
+    expect(secondSignal.aborted).toBeTrue();
+    await secondExpansion;
+    secondResponse.resolve(children());
+    expect(view.root.item.name).toBe("replacement");
+    expect(view.nodes.size).toBe(1);
+  });
+
+  it("uses the replacement tree's kind if an obsolete expansion re-enters during cancellation", async () => {
+    const view = await showRoot();
+    const response = deferred();
+    session.request.and.returnValue(response.promise);
+    const pending = view.expand(view.root);
+    const { signal } = session.request.calls.mostRecent().args[2];
+    const newer = { request: jasmine.createSpy("replacement request").and.resolveTo([]) };
+    let replacementExpansion;
+    signal.addEventListener("abort", () => (replacementExpansion = view.expand(view.root)));
+
+    view.showItem(newer, { ...root, name: "replacement" }, "type", "down");
+    await replacementExpansion;
+    await pending;
+    response.resolve(children());
+
+    expect(newer.request).toHaveBeenCalledTimes(1);
+    expect(newer.request.calls.mostRecent().args[0]).toBe("typeHierarchy/subtypes");
+    expect(view.root.leaf).toBeTrue();
   });
 
   it("suppresses a failed expansion belonging to a closed view", async () => {
@@ -200,9 +250,11 @@ describe("Hierarchy View request ownership", () => {
     const sessions = deferred();
     service.activeSessionsForEditor.and.returnValue(sessions.promise);
     const pending = main.showHierarchy("call", "up");
+    const { signal } = service.activeSessionsForEditor.calls.mostRecent().args[1];
     await lumine.packages.deactivatePackage("hierarchy-view");
-    sessions.resolve([session]);
+    expect(signal.aborted).toBeTrue();
     await pending;
+    sessions.resolve([session]);
 
     expect(session.request).not.toHaveBeenCalled();
     expect(main.view).toBeNull();
@@ -213,9 +265,11 @@ describe("Hierarchy View request ownership", () => {
     session.request.and.returnValue(response.promise);
     const pending = main.showHierarchy("call", "up");
     await flushMicrotasks();
+    const { signal } = session.request.calls.mostRecent().args[2];
     await lumine.packages.deactivatePackage("hierarchy-view");
-    response.resolve([root]);
+    expect(signal.aborted).toBeTrue();
     await pending;
+    response.resolve([root]);
 
     expect(main.view).toBeNull();
   });
@@ -258,10 +312,14 @@ describe("Hierarchy View request ownership", () => {
     sessions.resolve([session]);
     await pending;
 
-    expect(session.request).toHaveBeenCalledWith("textDocument/prepareCallHierarchy", {
+    const [method, params, options] = session.request.calls.mostRecent().args;
+    expect(method).toBe("textDocument/prepareCallHierarchy");
+    expect(params).toEqual({
       textDocument: { uri },
       position: { line: 0, character: 2 },
     });
+    expect(options.editor).toBe(editor);
+    expect(options.signal.aborted).toBeTrue();
     expect(main.view.root.item.name).toBe("root");
   });
 });

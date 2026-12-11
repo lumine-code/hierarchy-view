@@ -38,6 +38,13 @@ describe("Hierarchy commands in their dispatch editor", () => {
     fs.rmSync(current, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   });
 
+  function expectLookup(editor) {
+    expect(sessions).toHaveBeenCalledTimes(1);
+    const [target, { signal }] = sessions.calls.mostRecent().args;
+    expect(target).toBe(editor);
+    expect(signal.aborted).toBeTrue();
+  }
+
   async function dispatchAt(editor, commands) {
     const run = spyOn(main, "showHierarchy").and.callThrough();
     for (const command of commands) {
@@ -45,7 +52,7 @@ describe("Hierarchy commands in their dispatch editor", () => {
       lumine.commands.dispatch(editor.getElement(), `hierarchy-view:${command}`);
       expect(run).toHaveBeenCalledTimes(1);
       await run.calls.mostRecent().returnValue;
-      expect(sessions).toHaveBeenCalledOnceWith(editor);
+      expectLookup(editor);
       run.calls.reset();
     }
   }
@@ -62,7 +69,7 @@ describe("Hierarchy commands in their dispatch editor", () => {
 
   it("retains the active-editor fallback for a direct request without an event", async () => {
     await main.showHierarchy("call", "up");
-    expect(sessions).toHaveBeenCalledOnceWith(active);
+    expectLookup(active);
   });
   it("does not borrow an editor from an unrelated focused surface", async () => {
     const button = document.createElement("button");

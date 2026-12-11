@@ -248,10 +248,13 @@ describe("hierarchy-view", () => {
     // The dock item is open in the right dock by default.
     expect(lumine.workspace.getRightDock().getPaneItems()).toContain(view);
 
-    expect(session.request).toHaveBeenCalledWith("textDocument/prepareCallHierarchy", {
+    const [, params, options] = requestCalls("textDocument/prepareCallHierarchy")[0].args;
+    expect(params).toEqual({
       textDocument: { uri: pathToFileURL(originPath).href },
       position: { line: 0, character: 12 },
     });
+    expect(options.editor).toBe(editor);
+    expect(options.signal.aborted).toBeTrue();
   });
 
   it("uses and live-updates the shared kind icon registry", async () => {
@@ -467,10 +470,13 @@ describe("hierarchy-view", () => {
     ).toBe(true);
     expect(view.getTitle()).toBe("Type Hierarchy");
     expect(view.getIconName()).toBe("organization");
-    expect(session.request).toHaveBeenCalledWith("textDocument/prepareTypeHierarchy", {
+    const [, params, options] = requestCalls("textDocument/prepareTypeHierarchy")[0].args;
+    expect(params).toEqual({
       textDocument: { uri: pathToFileURL(originPath).href },
       position: { line: 0, character: 0 },
     });
+    expect(options.editor).toBe(editor);
+    expect(options.signal.aborted).toBeTrue();
   });
 
   it("expands a bare TypeHierarchyItem array, at depth", async () => {
