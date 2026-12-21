@@ -101,6 +101,25 @@ describe("hierarchy-view", () => {
     );
   }
 
+  it("navigates a large branch and collapses back onto its parent", async () => {
+    const view = await showIncoming();
+    view.list.style.cssText = "height:200px;overflow:auto;flex:none";
+    const root = view.root;
+    root.children = Array.from({ length: 5000 }, (_, i) =>
+      view.createNode(makeItem("node" + i, root.item.uri, i, 0), null, root),
+    );
+    root.expanded = true;
+    view.render();
+    expect(names(view).length).toBeLessThan(80);
+    view.select(root.children[4999].id);
+    expect(view.list.querySelector(".selected .hierarchy-view-name").textContent).toBe("node4999");
+    view.moveDelta(-1);
+    expect(view.selectedNode()).toBe(root.children[4998]);
+    view.collapse(root);
+    expect(view.selectedNode()).toBe(root);
+    expect(names(view)).toEqual([root.item.name]);
+  });
+
   async function expandRoot(view) {
     lumine.commands.dispatch(view.element, "core:move-right");
     await waitFor(() => view.element.querySelectorAll("li.hierarchy-view-entry").length === 3);
