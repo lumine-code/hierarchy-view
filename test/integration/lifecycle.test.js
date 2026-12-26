@@ -39,18 +39,10 @@ describe("Hierarchy View request ownership", () => {
     };
     session = {
       supports: () => true,
-      request: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })([root]),
-      ),
+      request: t.mock.fn(globalThis.mockResult.resolve([root])),
     };
     service = {
-      activeSessionsForEditor: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })([session]),
-      ),
+      activeSessionsForEditor: t.mock.fn(globalThis.mockResult.resolve([session])),
     };
     edge = main.consumeIde(service);
   });
@@ -78,11 +70,7 @@ describe("Hierarchy View request ownership", () => {
   it("does not render or recreate icon subscriptions after a pending expansion is closed", async (t) => {
     const view = await showRoot();
     const response = deferred();
-    session.request.mock.mockImplementation(
-      ((value) => () => {
-        return value;
-      })(response.promise),
-    );
+    session.request.mock.mockImplementation(globalThis.mockResult.value(response.promise));
     const pending = view.expand(view.root);
     await lumine.workspace.paneForItem(view).destroyItem(view, true);
     const render = t.mock.method(view, "render");
@@ -97,18 +85,10 @@ describe("Hierarchy View request ownership", () => {
   it("does not add old children to a replacement root and session", async (t) => {
     const view = await showRoot();
     const response = deferred();
-    session.request.mock.mockImplementation(
-      ((value) => () => {
-        return value;
-      })(response.promise),
-    );
+    session.request.mock.mockImplementation(globalThis.mockResult.value(response.promise));
     const pending = view.expand(view.root);
     const newer = {
-      request: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })([]),
-      ),
+      request: t.mock.fn(globalThis.mockResult.resolve([])),
     };
     await view.showItem(newer, { ...root, name: "new root" }, "type", "down");
     const nodes = [...view.nodes.values()];
@@ -148,19 +128,14 @@ describe("Hierarchy View request ownership", () => {
   it("keeps sibling expansions independent and aborts unfinished work when replacing the tree", async () => {
     const view = await showRoot();
     session.request.mock.mockImplementation(
-      ((value) => () => {
-        return Promise.resolve(value);
-      })([...children("first"), ...children("second")]),
+      globalThis.mockResult.resolve([...children("first"), ...children("second")]),
     );
     await view.expand(view.root);
     const [first, second] = view.root.children;
     const firstResponse = deferred();
     const secondResponse = deferred();
     session.request.mock.mockImplementation(
-      (
-        (values) => () =>
-          values.shift()
-      )([firstResponse.promise, secondResponse.promise]),
+      globalThis.mockResult.sequence([firstResponse.promise, secondResponse.promise]),
     );
     const firstExpansion = view.expand(first);
     const firstSignal = session.request.mock.calls.at(-1).arguments[2].signal;
@@ -185,19 +160,11 @@ describe("Hierarchy View request ownership", () => {
   it("uses the replacement tree's kind if an obsolete expansion re-enters during cancellation", async (t) => {
     const view = await showRoot();
     const response = deferred();
-    session.request.mock.mockImplementation(
-      ((value) => () => {
-        return value;
-      })(response.promise),
-    );
+    session.request.mock.mockImplementation(globalThis.mockResult.value(response.promise));
     const pending = view.expand(view.root);
     const { signal } = session.request.mock.calls.at(-1).arguments[2];
     const newer = {
-      request: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })([]),
-      ),
+      request: t.mock.fn(globalThis.mockResult.resolve([])),
     };
     let replacementExpansion;
     signal.addEventListener("abort", () => (replacementExpansion = view.expand(view.root)));
@@ -215,11 +182,7 @@ describe("Hierarchy View request ownership", () => {
   it("suppresses a failed expansion belonging to a closed view", async (t) => {
     const view = await showRoot();
     const response = deferred();
-    session.request.mock.mockImplementation(
-      ((value) => () => {
-        return value;
-      })(response.promise),
-    );
+    session.request.mock.mockImplementation(globalThis.mockResult.value(response.promise));
     const pending = view.expand(view.root);
     await lumine.workspace.paneForItem(view).destroyItem(view, true);
     const warning = t.mock.method(lumine.notifications, "addWarning", () => {});
@@ -232,9 +195,7 @@ describe("Hierarchy View request ownership", () => {
   it("preserves a current expansion error and leaves the node retryable", async (t) => {
     const view = await showRoot();
     session.request.mock.mockImplementation(
-      ((value) => () => {
-        return Promise.reject(value);
-      })(new Error("current server response")),
+      globalThis.mockResult.reject(new Error("current server response")),
     );
     const warning = t.mock.method(lumine.notifications, "addWarning", () => {});
     await view.expand(view.root);
@@ -246,11 +207,7 @@ describe("Hierarchy View request ownership", () => {
 
   it("shows loading immediately without focusing and never reveals a replacement after close", async () => {
     const response = deferred();
-    session.request.mock.mockImplementation(
-      ((value) => () => {
-        return value;
-      })(response.promise),
-    );
+    session.request.mock.mockImplementation(globalThis.mockResult.value(response.promise));
     const editorElement = lumine.views.getView(editor);
     editorElement.focus();
     const focused = document.activeElement;
@@ -275,13 +232,7 @@ describe("Hierarchy View request ownership", () => {
   it("preserves a current open failure", (t) => {
     const view = main.getView();
     const error = new Error("current open failed");
-    t.mock.method(
-      lumine.workspace,
-      "showDockItem",
-      ((value) => () => {
-        throw typeof value === "string" ? new Error(value) : value;
-      })(error),
-    );
+    t.mock.method(lumine.workspace, "showDockItem", globalThis.mockResult.throw(error));
 
     assert.throws(
       () => view.show(),
@@ -296,11 +247,7 @@ describe("Hierarchy View request ownership", () => {
     const view = await showRoot();
     const response = deferred();
     const closing = deferred();
-    session.request.mock.mockImplementation(
-      ((value) => () => {
-        return value;
-      })(response.promise),
-    );
+    session.request.mock.mockImplementation(globalThis.mockResult.value(response.promise));
     const pending = view.expand(view.root);
     const icons = view.iconDisposables;
     let closeStarted = false;
@@ -326,9 +273,7 @@ describe("Hierarchy View request ownership", () => {
   it("does not prepare or open a hierarchy after session discovery outlives deactivation", async () => {
     const sessions = deferred();
     service.activeSessionsForEditor.mock.mockImplementation(
-      ((value) => () => {
-        return value;
-      })(sessions.promise),
+      globalThis.mockResult.value(sessions.promise),
     );
     const pending = main.showHierarchy("call", "up");
     const { signal } = service.activeSessionsForEditor.mock.calls.at(-1).arguments[1];
@@ -343,11 +288,7 @@ describe("Hierarchy View request ownership", () => {
 
   it("does not open a prepared hierarchy after its package deactivates", async () => {
     const response = deferred();
-    session.request.mock.mockImplementation(
-      ((value) => () => {
-        return value;
-      })(response.promise),
-    );
+    session.request.mock.mockImplementation(globalThis.mockResult.value(response.promise));
     const pending = main.showHierarchy("call", "up");
     await flushMicrotasks();
     const { signal } = session.request.mock.calls.at(-1).arguments[2];
@@ -362,10 +303,10 @@ describe("Hierarchy View request ownership", () => {
   it("keeps the newest prepared hierarchy when an older request resolves last", async () => {
     const response = deferred();
     session.request.mock.mockImplementation(
-      (
-        (values) => () =>
-          values.shift()
-      )([response.promise, Promise.resolve([{ ...root, name: "newest" }])]),
+      globalThis.mockResult.sequence([
+        response.promise,
+        Promise.resolve([{ ...root, name: "newest" }]),
+      ]),
     );
     const pending = main.showHierarchy("call", "up");
     await flushMicrotasks();
@@ -378,11 +319,7 @@ describe("Hierarchy View request ownership", () => {
 
   it("suppresses an obsolete prepare error but preserves current warnings", async (t) => {
     const response = deferred();
-    session.request.mock.mockImplementation(
-      ((value) => () => {
-        return value;
-      })(response.promise),
-    );
+    session.request.mock.mockImplementation(globalThis.mockResult.value(response.promise));
     const pending = main.showHierarchy("call", "up");
     await flushMicrotasks();
     await lumine.packages.deactivatePackage("hierarchy-view");
@@ -396,9 +333,7 @@ describe("Hierarchy View request ownership", () => {
   it("keeps the original editor and cursor query through a tab and caret change", async () => {
     const sessions = deferred();
     service.activeSessionsForEditor.mock.mockImplementation(
-      ((value) => () => {
-        return value;
-      })(sessions.promise),
+      globalThis.mockResult.value(sessions.promise),
     );
     const pending = main.showHierarchy("call", "up");
     const uri = root.uri;

@@ -80,19 +80,6 @@ describe("hierarchy-view package assets", () => {
     assert.equal(sentence, pkg.description);
   });
 
-  it("uses the hierarchy-view: command prefix in lib", () => {
-    const main = read("lib/main.js");
-    for (const command of [
-      "incoming-calls",
-      "outgoing-calls",
-      "supertypes",
-      "subtypes",
-      "toggle",
-      "toggle-focus",
-    ])
-      assert.ok(main.includes(`"hierarchy-view:${command}"`));
-  });
-
   it("keeps the keywords specific and free of the package's own name", () => {
     // The Install tab already scores a name match higher than any keyword, so
     // a keyword that is part of the name is a wasted slot. Nothing else checks

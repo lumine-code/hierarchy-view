@@ -654,11 +654,7 @@ describe("hierarchy-view", () => {
   });
 
   it("notifies when the server finds no symbol at the cursor", async () => {
-    session.request.mock.mockImplementation(
-      ((value) => () => {
-        return Promise.resolve(value);
-      })(null),
-    );
+    session.request.mock.mockImplementation(() => Promise.resolve(null));
     lumine.notifications.clear();
     lumine.commands.dispatch(lumine.views.getView(editor), "hierarchy-view:incoming-calls");
 

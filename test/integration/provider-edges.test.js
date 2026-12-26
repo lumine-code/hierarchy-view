@@ -62,18 +62,10 @@ describe("Hierarchy View independent service edges", () => {
     };
     const session = {
       supports: () => true,
-      request: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })([item]),
-      ),
+      request: t.mock.fn(globalThis.mockResult.resolve([item])),
     };
     const service = {
-      activeSessionsForEditor: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })([session]),
-      ),
+      activeSessionsForEditor: t.mock.fn(globalThis.mockResult.resolve([session])),
     };
     return { service, session };
   }

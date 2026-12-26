@@ -23,11 +23,7 @@ describe("Hierarchy commands in their dispatch editor", () => {
     main = (await lumine.packages.activatePackage("hierarchy-view")).mainModule;
     first = await lumine.workspace.open(path.join(scratch, "first.txt"));
     active = await lumine.workspace.open(path.join(scratch, "active.txt"));
-    sessions = t.mock.fn(
-      ((value) => () => {
-        return Promise.resolve(value);
-      })([]),
-    );
+    sessions = t.mock.fn(globalThis.mockResult.resolve([]));
     edge = main.consumeIde({ activeSessionsForEditor: sessions });
   });
 

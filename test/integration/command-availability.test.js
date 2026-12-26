@@ -6,6 +6,36 @@ describe("hierarchy service availability", () => {
     await lumine.packages.activatePackage("language-text");
   });
 
+  it("registers hierarchy lookups only on editors and removes all commands on deactivation", async () => {
+    const workspace = lumine.workspace.getElement();
+    globalThis.attachToDOM(workspace);
+    await lumine.packages.activatePackage("hierarchy-view");
+    const editor = await lumine.workspace.open();
+    const names = (target) =>
+      lumine.commands
+        .findCommands({ target })
+        .map(({ name }) => name)
+        .filter((name) => name.startsWith("hierarchy-view:"))
+        .sort();
+    const toggles = ["hierarchy-view:toggle", "hierarchy-view:toggle-focus"];
+    const lookups = [
+      "hierarchy-view:incoming-calls",
+      "hierarchy-view:outgoing-calls",
+      "hierarchy-view:subtypes",
+      "hierarchy-view:supertypes",
+    ];
+    try {
+      assert.deepEqual(names(workspace), toggles);
+      assert.deepEqual(names(editor.element), [...lookups, ...toggles]);
+      await lumine.packages.deactivatePackage("hierarchy-view");
+      assert.deepEqual(names(editor.element), []);
+    } finally {
+      editor.destroy();
+      if (lumine.packages.isPackageActive("hierarchy-view"))
+        await lumine.packages.deactivatePackage("hierarchy-view");
+    }
+  });
+
   it("does not initialize a view or request sessions while the service changes", async (t) => {
     const main = (await lumine.packages.activatePackage("hierarchy-view")).mainModule;
     const editor = await lumine.workspace.open();

@@ -32,18 +32,10 @@ describe("Hierarchy requests across a None round trip", () => {
     };
     session = {
       supports: () => true,
-      request: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })([root]),
-      ),
+      request: t.mock.fn(globalThis.mockResult.resolve([root])),
     };
     service = {
-      activeSessionsForEditor: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })([session]),
-      ),
+      activeSessionsForEditor: t.mock.fn(globalThis.mockResult.resolve([session])),
     };
     edge = main.consumeIde(service);
   });
@@ -61,10 +53,7 @@ describe("Hierarchy requests across a None round trip", () => {
     it(`retires pending session discovery for ${embedded ? "an embedded" : "a file"} editor before a fresh command`, async () => {
       const discovery = held();
       service.activeSessionsForEditor.mock.mockImplementation(
-        (
-          (values) => () =>
-            values.shift()
-        )([discovery.promise, Promise.resolve([session])]),
+        globalThis.mockResult.sequence([discovery.promise, Promise.resolve([session])]),
       );
       let target = editor;
       if (embedded) {
@@ -99,10 +88,7 @@ describe("Hierarchy requests across a None round trip", () => {
   it("drops an old prepare result while a new command completes before it", async () => {
     const response = held();
     session.request.mock.mockImplementation(
-      (
-        (values) => () =>
-          values.shift()
-      )([response.promise, Promise.resolve([root])]),
+      globalThis.mockResult.sequence([response.promise, Promise.resolve([root])]),
     );
     let settled = false;
     const obsolete = main.showHierarchy("call", "up").then(() => {
@@ -120,11 +106,7 @@ describe("Hierarchy requests across a None round trip", () => {
   });
   it("clears loading and ignores a pending result after the source mode changes", async () => {
     const preparing = held();
-    session.request.mock.mockImplementation(
-      ((value) => () => {
-        return value;
-      })(preparing.promise),
-    );
+    session.request.mock.mockImplementation(globalThis.mockResult.value(preparing.promise));
     const obsolete = main.showHierarchy("call", "up");
     const view = main.view;
     assert.notEqual(lumine.workspace.paneForItem(view), undefined);

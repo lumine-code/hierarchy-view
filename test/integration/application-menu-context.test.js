@@ -13,11 +13,7 @@ describe("hierarchy-view application menu document context", () => {
     main = (await lumine.packages.activatePackage("hierarchy-view")).mainModule;
     first = await lumine.workspace.open();
     first.setText("first symbol");
-    lookup = t.mock.fn(
-      ((value) => () => {
-        return Promise.resolve(value);
-      })([]),
-    );
+    lookup = t.mock.fn(globalThis.mockResult.resolve([]));
     lease = main.consumeIde({ activeSessionsForEditor: lookup });
   });
   afterEach(async () => {
