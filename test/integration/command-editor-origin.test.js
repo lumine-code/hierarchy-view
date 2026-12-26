@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -10,18 +12,22 @@ describe("Hierarchy commands in their dispatch editor", () => {
 
   let main, first, active, detached, scratch, edge, sessions;
 
-  beforeEach(async () => {
+  beforeEach(async (t) => {
     for (const name of ["openExternal", "openPath", "showItemInFolder", "openApplication"])
-      spyOn(lumine.shell, name).and.resolveTo();
-    spyOn(lumine.application, "openWindow").and.resolveTo();
+      t.mock.method(lumine.shell, name, async () => {});
+    t.mock.method(lumine.application, "openWindow", async () => {});
     scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "hierarchy-origin-")));
     for (const name of ["first.txt", "active.txt", "detached.txt"])
       fs.writeFileSync(path.join(scratch, name), "symbol\n");
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     main = (await lumine.packages.activatePackage("hierarchy-view")).mainModule;
     first = await lumine.workspace.open(path.join(scratch, "first.txt"));
     active = await lumine.workspace.open(path.join(scratch, "active.txt"));
-    sessions = jasmine.createSpy("session lookup for editor").and.resolveTo([]);
+    sessions = t.mock.fn(
+      ((value) => () => {
+        return Promise.resolve(value);
+      })([]),
+    );
     edge = main.consumeIde({ activeSessionsForEditor: sessions });
   });
 
@@ -39,32 +45,32 @@ describe("Hierarchy commands in their dispatch editor", () => {
   });
 
   function expectLookup(editor) {
-    expect(sessions).toHaveBeenCalledTimes(1);
-    const [target, { signal }] = sessions.calls.mostRecent().args;
-    expect(target).toBe(editor);
-    expect(signal.aborted).toBeTrue();
+    assert.equal(sessions.mock.callCount(), 1);
+    const [target, { signal }] = sessions.mock.calls.at(-1).arguments;
+    assert.equal(target, editor);
+    assert.equal(signal.aborted, true);
   }
 
-  async function dispatchAt(editor, commands) {
-    const run = spyOn(main, "showHierarchy").and.callThrough();
+  async function dispatchAt(t, editor, commands) {
+    const run = t.mock.method(main, "showHierarchy");
     for (const command of commands) {
-      sessions.calls.reset();
+      sessions.mock.resetCalls();
       lumine.commands.dispatch(editor.getElement(), `hierarchy-view:${command}`);
-      expect(run).toHaveBeenCalledTimes(1);
-      await run.calls.mostRecent().returnValue;
+      assert.equal(run.mock.callCount(), 1);
+      await run.mock.calls.at(-1).result;
       expectLookup(editor);
-      run.calls.reset();
+      run.mock.resetCalls();
     }
   }
 
-  it("uses the originating background editor for all four hierarchy commands", async () => {
-    expect(lumine.workspace.getActiveTextEditor()).toBe(active);
-    await dispatchAt(first, ["incoming-calls", "outgoing-calls", "supertypes", "subtypes"]);
-    expect(lumine.workspace.getActiveTextEditor()).toBe(active);
+  it("uses the originating background editor for all four hierarchy commands", async (t) => {
+    assert.equal(lumine.workspace.getActiveTextEditor(), active);
+    await dispatchAt(t, first, ["incoming-calls", "outgoing-calls", "supertypes", "subtypes"]);
+    assert.equal(lumine.workspace.getActiveTextEditor(), active);
   });
 
-  it("continues to use the active editor when the command originates there", async () => {
-    await dispatchAt(active, ["incoming-calls"]);
+  it("continues to use the active editor when the command originates there", async (t) => {
+    await dispatchAt(t, active, ["incoming-calls"]);
   });
 
   it("retains the active-editor fallback for a direct request without an event", async () => {
@@ -77,20 +83,20 @@ describe("Hierarchy commands in their dispatch editor", () => {
     try {
       button.focus();
       await lumine.commands.dispatch(button, "hierarchy-view:incoming-calls");
-      expect(sessions).not.toHaveBeenCalled();
-      expect(lumine.commands.canDispatch(button, "hierarchy-view:incoming-calls")).toBe(false);
+      assert.equal(sessions.mock.callCount(), 0);
+      assert.equal(lumine.commands.canDispatch(button, "hierarchy-view:incoming-calls"), false);
     } finally {
       button.remove();
     }
   });
 
-  it("uses a real attached editor that is not a pane item", async () => {
+  it("uses a real attached editor that is not a pane item", async (t) => {
     detached = lumine.workspace.buildTextEditor();
     detached.setText("symbol\n");
     detached.getBuffer().setPath(path.join(scratch, "detached.txt"));
-    jasmine.attachToDOM(detached.getElement());
-    expect(lumine.workspace.paneForItem(detached)).toBeUndefined();
-    await dispatchAt(detached, ["incoming-calls"]);
-    expect(lumine.workspace.getActiveTextEditor()).toBe(active);
+    globalThis.attachToDOM(detached.getElement());
+    assert.equal(lumine.workspace.paneForItem(detached), undefined);
+    await dispatchAt(t, detached, ["incoming-calls"]);
+    assert.equal(lumine.workspace.getActiveTextEditor(), active);
   });
 });

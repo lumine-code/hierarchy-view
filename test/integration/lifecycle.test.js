@@ -1,3 +1,6 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
+const { isDeepStrictEqual } = require("node:util");
 const path = require("node:path");
 const os = require("node:os");
 const { pathToFileURL } = require("node:url");
@@ -19,8 +22,8 @@ describe("Hierarchy View request ownership", () => {
     return { promise, resolve, reject };
   };
 
-  beforeEach(async () => {
-    jasmine.attachToDOM(lumine.views.getView(lumine.workspace));
+  beforeEach(async (t) => {
+    globalThis.attachToDOM(lumine.views.getView(lumine.workspace));
     main = (await lumine.packages.activatePackage("hierarchy-view")).mainModule;
     editor = await lumine.workspace.open(
       path.join(os.tmpdir(), `hierarchy-owned-${process.pid}.js`),
@@ -34,8 +37,21 @@ describe("Hierarchy View request ownership", () => {
       range: { start: { line: 0, character: 0 }, end: { line: 1, character: 0 } },
       selectionRange: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } },
     };
-    session = { supports: () => true, request: jasmine.createSpy("request").and.resolveTo([root]) };
-    service = { activeSessionsForEditor: jasmine.createSpy("sessions").and.resolveTo([session]) };
+    session = {
+      supports: () => true,
+      request: t.mock.fn(
+        ((value) => () => {
+          return Promise.resolve(value);
+        })([root]),
+      ),
+    };
+    service = {
+      activeSessionsForEditor: t.mock.fn(
+        ((value) => () => {
+          return Promise.resolve(value);
+        })([session]),
+      ),
+    };
     edge = main.consumeIde(service);
   });
 
@@ -59,97 +75,130 @@ describe("Hierarchy View request ownership", () => {
 
   const children = (name = "late child") => [{ from: { ...root, name }, fromRanges: [] }];
 
-  it("does not render or recreate icon subscriptions after a pending expansion is closed", async () => {
+  it("does not render or recreate icon subscriptions after a pending expansion is closed", async (t) => {
     const view = await showRoot();
     const response = deferred();
-    session.request.and.returnValue(response.promise);
+    session.request.mock.mockImplementation(
+      ((value) => () => {
+        return value;
+      })(response.promise),
+    );
     const pending = view.expand(view.root);
     await lumine.workspace.paneForItem(view).destroyItem(view, true);
-    const render = spyOn(view, "render").and.callThrough();
+    const render = t.mock.method(view, "render");
     response.resolve(children());
     await pending;
 
-    expect(render).not.toHaveBeenCalled();
-    expect(view.iconDisposables.disposed).toBe(true);
+    assert.equal(render.mock.callCount(), 0);
+    assert.equal(view.iconDisposables.disposed, true);
     view.iconDisposables.dispose();
   });
 
-  it("does not add old children to a replacement root and session", async () => {
+  it("does not add old children to a replacement root and session", async (t) => {
     const view = await showRoot();
     const response = deferred();
-    session.request.and.returnValue(response.promise);
+    session.request.mock.mockImplementation(
+      ((value) => () => {
+        return value;
+      })(response.promise),
+    );
     const pending = view.expand(view.root);
-    const newer = { request: jasmine.createSpy("new request").and.resolveTo([]) };
+    const newer = {
+      request: t.mock.fn(
+        ((value) => () => {
+          return Promise.resolve(value);
+        })([]),
+      ),
+    };
     await view.showItem(newer, { ...root, name: "new root" }, "type", "down");
     const nodes = [...view.nodes.values()];
-    const render = spyOn(view, "render").and.callThrough();
+    const render = t.mock.method(view, "render");
     response.resolve(children());
     await pending;
 
-    expect([...view.nodes.values()]).toEqual(nodes);
-    expect(view.root.item.name).toBe("new root");
-    expect(render).not.toHaveBeenCalled();
-    expect(newer.request).not.toHaveBeenCalled();
+    assert.deepEqual([...view.nodes.values()], nodes);
+    assert.equal(view.root.item.name, "new root");
+    assert.equal(render.mock.callCount(), 0);
+    assert.equal(newer.request.mock.callCount(), 0);
   });
 
   it("ignores children from the previous direction while allowing the new direction to expand", async () => {
     const view = await showRoot();
     const response = deferred();
-    session.request.and.callFake((method) =>
+    session.request.mock.mockImplementation((method) =>
       method === "callHierarchy/incomingCalls" ? response.promise : Promise.resolve([]),
     );
     const pending = view.expand(view.root);
-    const { signal } = session.request.calls.mostRecent().args[2];
+    const { signal } = session.request.mock.calls.at(-1).arguments[2];
     view.setDirection("down");
-    expect(signal.aborted).toBeTrue();
+    assert.equal(signal.aborted, true);
     await view.expand(view.root);
     await pending;
     response.resolve(children());
 
-    expect(view.nodes.size).toBe(1);
-    expect(view.root.leaf).toBe(true);
-    expect(view.root.children).toEqual([]);
-    expect(session.request.calls.allArgs().map((args) => args[0])).toEqual([
-      "callHierarchy/incomingCalls",
-      "callHierarchy/outgoingCalls",
-    ]);
+    assert.equal(view.nodes.size, 1);
+    assert.equal(view.root.leaf, true);
+    assert.deepEqual(view.root.children, []);
+    assert.deepEqual(
+      session.request.mock.calls.map((call) => call.arguments).map((args) => args[0]),
+      ["callHierarchy/incomingCalls", "callHierarchy/outgoingCalls"],
+    );
   });
 
   it("keeps sibling expansions independent and aborts unfinished work when replacing the tree", async () => {
     const view = await showRoot();
-    session.request.and.resolveTo([...children("first"), ...children("second")]);
+    session.request.mock.mockImplementation(
+      ((value) => () => {
+        return Promise.resolve(value);
+      })([...children("first"), ...children("second")]),
+    );
     await view.expand(view.root);
     const [first, second] = view.root.children;
     const firstResponse = deferred();
     const secondResponse = deferred();
-    session.request.and.returnValues(firstResponse.promise, secondResponse.promise);
+    session.request.mock.mockImplementation(
+      (
+        (values) => () =>
+          values.shift()
+      )([firstResponse.promise, secondResponse.promise]),
+    );
     const firstExpansion = view.expand(first);
-    const firstSignal = session.request.calls.mostRecent().args[2].signal;
+    const firstSignal = session.request.mock.calls.at(-1).arguments[2].signal;
     const secondExpansion = view.expand(second);
-    const secondSignal = session.request.calls.mostRecent().args[2].signal;
-    expect(firstSignal).not.toBe(secondSignal);
+    const secondSignal = session.request.mock.calls.at(-1).arguments[2].signal;
+    assert.notEqual(firstSignal, secondSignal);
 
     firstResponse.resolve(children("first child"));
     await firstExpansion;
-    expect(first.children[0].item.name).toBe("first child");
-    expect(secondSignal.aborted).toBeFalse();
+    assert.equal(first.children[0].item.name, "first child");
+    assert.equal(secondSignal.aborted, false);
 
     view.showItem(session, { ...root, name: "replacement" }, "call", "up");
-    expect(firstSignal.aborted).toBeFalse();
-    expect(secondSignal.aborted).toBeTrue();
+    assert.equal(firstSignal.aborted, false);
+    assert.equal(secondSignal.aborted, true);
     await secondExpansion;
     secondResponse.resolve(children());
-    expect(view.root.item.name).toBe("replacement");
-    expect(view.nodes.size).toBe(1);
+    assert.equal(view.root.item.name, "replacement");
+    assert.equal(view.nodes.size, 1);
   });
 
-  it("uses the replacement tree's kind if an obsolete expansion re-enters during cancellation", async () => {
+  it("uses the replacement tree's kind if an obsolete expansion re-enters during cancellation", async (t) => {
     const view = await showRoot();
     const response = deferred();
-    session.request.and.returnValue(response.promise);
+    session.request.mock.mockImplementation(
+      ((value) => () => {
+        return value;
+      })(response.promise),
+    );
     const pending = view.expand(view.root);
-    const { signal } = session.request.calls.mostRecent().args[2];
-    const newer = { request: jasmine.createSpy("replacement request").and.resolveTo([]) };
+    const { signal } = session.request.mock.calls.at(-1).arguments[2];
+    const newer = {
+      request: t.mock.fn(
+        ((value) => () => {
+          return Promise.resolve(value);
+        })([]),
+      ),
+    };
     let replacementExpansion;
     signal.addEventListener("abort", () => (replacementExpansion = view.expand(view.root)));
 
@@ -158,46 +207,58 @@ describe("Hierarchy View request ownership", () => {
     await pending;
     response.resolve(children());
 
-    expect(newer.request).toHaveBeenCalledTimes(1);
-    expect(newer.request.calls.mostRecent().args[0]).toBe("typeHierarchy/subtypes");
-    expect(view.root.leaf).toBeTrue();
+    assert.equal(newer.request.mock.callCount(), 1);
+    assert.equal(newer.request.mock.calls.at(-1).arguments[0], "typeHierarchy/subtypes");
+    assert.equal(view.root.leaf, true);
   });
 
-  it("suppresses a failed expansion belonging to a closed view", async () => {
+  it("suppresses a failed expansion belonging to a closed view", async (t) => {
     const view = await showRoot();
     const response = deferred();
-    session.request.and.returnValue(response.promise);
+    session.request.mock.mockImplementation(
+      ((value) => () => {
+        return value;
+      })(response.promise),
+    );
     const pending = view.expand(view.root);
     await lumine.workspace.paneForItem(view).destroyItem(view, true);
-    const warning = spyOn(lumine.notifications, "addWarning");
+    const warning = t.mock.method(lumine.notifications, "addWarning", () => {});
     response.reject(new Error("retired server response"));
     await pending;
 
-    expect(warning).not.toHaveBeenCalled();
+    assert.equal(warning.mock.callCount(), 0);
   });
 
-  it("preserves a current expansion error and leaves the node retryable", async () => {
+  it("preserves a current expansion error and leaves the node retryable", async (t) => {
     const view = await showRoot();
-    session.request.and.rejectWith(new Error("current server response"));
-    const warning = spyOn(lumine.notifications, "addWarning");
+    session.request.mock.mockImplementation(
+      ((value) => () => {
+        return Promise.reject(value);
+      })(new Error("current server response")),
+    );
+    const warning = t.mock.method(lumine.notifications, "addWarning", () => {});
     await view.expand(view.root);
 
-    expect(warning).toHaveBeenCalledTimes(1);
-    expect(view.root.pending).toBe(false);
-    expect(view.root.children).toBeNull();
+    assert.equal(warning.mock.callCount(), 1);
+    assert.equal(view.root.pending, false);
+    assert.equal(view.root.children, null);
   });
 
   it("shows loading immediately without focusing and never reveals a replacement after close", async () => {
     const response = deferred();
-    session.request.and.returnValue(response.promise);
+    session.request.mock.mockImplementation(
+      ((value) => () => {
+        return value;
+      })(response.promise),
+    );
     const editorElement = lumine.views.getView(editor);
     editorElement.focus();
     const focused = document.activeElement;
     const pending = main.showHierarchy("call", "up");
     const view = main.view;
-    expect(view.list.querySelector(".dock-loading")).not.toBeNull();
-    expect(lumine.workspace.paneContainerForItem(view).isVisible()).toBeTrue();
-    expect(document.activeElement).toBe(focused);
+    assert.notEqual(view.list.querySelector(".dock-loading"), null);
+    assert.equal(lumine.workspace.paneContainerForItem(view).isVisible(), true);
+    assert.equal(document.activeElement, focused);
     await lumine.workspace.paneForItem(view).destroyItem(view, true);
     const replacement = main.getView();
     replacement.showItem(session, root, "call", "up");
@@ -206,24 +267,40 @@ describe("Hierarchy View request ownership", () => {
     response.resolve([root]);
     await pending;
 
-    expect(dock.isVisible()).toBeFalse();
-    expect(lumine.workspace.paneForItem(replacement)).toBeDefined();
-    expect(replacement.root.item).toBe(root);
+    assert.equal(dock.isVisible(), false);
+    assert.notEqual(lumine.workspace.paneForItem(replacement), undefined);
+    assert.equal(replacement.root.item, root);
   });
 
-  it("preserves a current open failure", () => {
+  it("preserves a current open failure", (t) => {
     const view = main.getView();
     const error = new Error("current open failed");
-    spyOn(lumine.workspace, "showDockItem").and.throwError(error);
+    t.mock.method(
+      lumine.workspace,
+      "showDockItem",
+      ((value) => () => {
+        throw typeof value === "string" ? new Error(value) : value;
+      })(error),
+    );
 
-    expect(() => view.show()).toThrow(error);
+    assert.throws(
+      () => view.show(),
+      (
+        (expected) => (error) =>
+          isDeepStrictEqual(error, expected)
+      )(error),
+    );
   });
 
   it("retires expansion before an asynchronous pane close completes during deactivation", async () => {
     const view = await showRoot();
     const response = deferred();
     const closing = deferred();
-    session.request.and.returnValue(response.promise);
+    session.request.mock.mockImplementation(
+      ((value) => () => {
+        return value;
+      })(response.promise),
+    );
     const pending = view.expand(view.root);
     const icons = view.iconDisposables;
     let closeStarted = false;
@@ -236,49 +313,59 @@ describe("Hierarchy View request ownership", () => {
       await conditionPromise(() => closeStarted);
       response.resolve(children());
       await pending;
-      expect(view.iconDisposables).toBe(icons);
+      assert.equal(view.iconDisposables, icons);
     } finally {
       closing.resolve();
       await deactivation;
       listener.dispose();
     }
-    expect(lumine.workspace.paneForItem(view)).toBeUndefined();
+    assert.equal(lumine.workspace.paneForItem(view), undefined);
     view.iconDisposables.dispose();
   });
 
   it("does not prepare or open a hierarchy after session discovery outlives deactivation", async () => {
     const sessions = deferred();
-    service.activeSessionsForEditor.and.returnValue(sessions.promise);
+    service.activeSessionsForEditor.mock.mockImplementation(
+      ((value) => () => {
+        return value;
+      })(sessions.promise),
+    );
     const pending = main.showHierarchy("call", "up");
-    const { signal } = service.activeSessionsForEditor.calls.mostRecent().args[1];
+    const { signal } = service.activeSessionsForEditor.mock.calls.at(-1).arguments[1];
     await lumine.packages.deactivatePackage("hierarchy-view");
-    expect(signal.aborted).toBeTrue();
+    assert.equal(signal.aborted, true);
     await pending;
     sessions.resolve([session]);
 
-    expect(session.request).not.toHaveBeenCalled();
-    expect(main.view).toBeNull();
+    assert.equal(session.request.mock.callCount(), 0);
+    assert.equal(main.view, null);
   });
 
   it("does not open a prepared hierarchy after its package deactivates", async () => {
     const response = deferred();
-    session.request.and.returnValue(response.promise);
+    session.request.mock.mockImplementation(
+      ((value) => () => {
+        return value;
+      })(response.promise),
+    );
     const pending = main.showHierarchy("call", "up");
     await flushMicrotasks();
-    const { signal } = session.request.calls.mostRecent().args[2];
+    const { signal } = session.request.mock.calls.at(-1).arguments[2];
     await lumine.packages.deactivatePackage("hierarchy-view");
-    expect(signal.aborted).toBeTrue();
+    assert.equal(signal.aborted, true);
     await pending;
     response.resolve([root]);
 
-    expect(main.view).toBeNull();
+    assert.equal(main.view, null);
   });
 
   it("keeps the newest prepared hierarchy when an older request resolves last", async () => {
     const response = deferred();
-    session.request.and.returnValues(
-      response.promise,
-      Promise.resolve([{ ...root, name: "newest" }]),
+    session.request.mock.mockImplementation(
+      (
+        (values) => () =>
+          values.shift()
+      )([response.promise, Promise.resolve([{ ...root, name: "newest" }])]),
     );
     const pending = main.showHierarchy("call", "up");
     await flushMicrotasks();
@@ -286,25 +373,33 @@ describe("Hierarchy View request ownership", () => {
     response.resolve([{ ...root, name: "older" }]);
     await pending;
 
-    expect(main.view.root.item.name).toBe("newest");
+    assert.equal(main.view.root.item.name, "newest");
   });
 
-  it("suppresses an obsolete prepare error but preserves current warnings", async () => {
+  it("suppresses an obsolete prepare error but preserves current warnings", async (t) => {
     const response = deferred();
-    session.request.and.returnValue(response.promise);
+    session.request.mock.mockImplementation(
+      ((value) => () => {
+        return value;
+      })(response.promise),
+    );
     const pending = main.showHierarchy("call", "up");
     await flushMicrotasks();
     await lumine.packages.deactivatePackage("hierarchy-view");
-    const warning = spyOn(lumine.notifications, "addWarning");
+    const warning = t.mock.method(lumine.notifications, "addWarning", () => {});
     response.reject(new Error("retired prepare"));
     await pending;
 
-    expect(warning).not.toHaveBeenCalled();
+    assert.equal(warning.mock.callCount(), 0);
   });
 
   it("keeps the original editor and cursor query through a tab and caret change", async () => {
     const sessions = deferred();
-    service.activeSessionsForEditor.and.returnValue(sessions.promise);
+    service.activeSessionsForEditor.mock.mockImplementation(
+      ((value) => () => {
+        return value;
+      })(sessions.promise),
+    );
     const pending = main.showHierarchy("call", "up");
     const uri = root.uri;
     editor.setCursorBufferPosition([0, 5]);
@@ -312,14 +407,14 @@ describe("Hierarchy View request ownership", () => {
     sessions.resolve([session]);
     await pending;
 
-    const [method, params, options] = session.request.calls.mostRecent().args;
-    expect(method).toBe("textDocument/prepareCallHierarchy");
-    expect(params).toEqual({
+    const [method, params, options] = session.request.mock.calls.at(-1).arguments;
+    assert.equal(method, "textDocument/prepareCallHierarchy");
+    assert.deepEqual(params, {
       textDocument: { uri },
       position: { line: 0, character: 2 },
     });
-    expect(options.editor).toBe(editor);
-    expect(options.signal.aborted).toBeTrue();
-    expect(main.view.root.item.name).toBe("root");
+    assert.equal(options.editor, editor);
+    assert.equal(options.signal.aborted, true);
+    assert.equal(main.view.root.item.name, "root");
   });
 });

@@ -1,14 +1,17 @@
+const { beforeEach, describe, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { CompositeDisposable, Disposable } = require("lumine");
 
-beforeEach(() => {
+beforeEach((t) => {
   for (const method of ["openExternal", "openPath", "showItemInFolder", "openApplication"])
-    if (!jasmine.isSpy(lumine.shell[method])) spyOn(lumine.shell, method).and.resolveTo();
-  if (!jasmine.isSpy(lumine.application.openWindow))
-    spyOn(lumine.application, "openWindow").and.resolveTo();
+    if (!(typeof lumine.shell[method]?.mock?.callCount === "function"))
+      t.mock.method(lumine.shell, method, async () => {});
+  if (!(typeof lumine.application.openWindow?.mock?.callCount === "function"))
+    t.mock.method(lumine.application, "openWindow", async () => {});
 });
 
 describe("Hierarchy View independent service edges", () => {
@@ -19,14 +22,13 @@ describe("Hierarchy View independent service edges", () => {
 
   let main, editor, scratch, temporary, leases;
   beforeEach(async () => {
-    jasmine.useRealClock();
     if (lumine.packages.isPackageLoaded("hierarchy-view"))
       await lumine.packages.unloadPackage("hierarchy-view");
     temporary = fs.realpathSync.native(os.tmpdir());
     scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(temporary, "hierarchy-edges-")));
     const file = path.join(scratch, "symbol.txt");
     fs.writeFileSync(file, "symbol\n");
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     editor = await lumine.workspace.open(file);
     main = (await lumine.packages.activatePackage("hierarchy-view")).mainModule;
     leases = [];
@@ -50,7 +52,7 @@ describe("Hierarchy View independent service edges", () => {
       retryDelay: 100,
     });
   });
-  function makeProvider(name) {
+  function makeProvider(t, name) {
     const item = {
       name,
       kind: 12,
@@ -60,59 +62,67 @@ describe("Hierarchy View independent service edges", () => {
     };
     const session = {
       supports: () => true,
-      request: jasmine.createSpy(name + " prepare").and.resolveTo([item]),
+      request: t.mock.fn(
+        ((value) => () => {
+          return Promise.resolve(value);
+        })([item]),
+      ),
     };
     const service = {
-      activeSessionsForEditor: jasmine.createSpy(name + " sessions").and.resolveTo([session]),
+      activeSessionsForEditor: t.mock.fn(
+        ((value) => () => {
+          return Promise.resolve(value);
+        })([session]),
+      ),
     };
     return { service, session };
   }
 
-  function provide(name) {
-    const { service, session } = makeProvider(name);
+  function provide(t, name) {
+    const { service, session } = makeProvider(t, name);
     const lease = lumine.packages.serviceHub.provide("ide", "1.0.0", service);
     leases.push(lease);
     return { service, session, lease };
   }
   async function show(name) {
     await lumine.commands.dispatch(editor.getElement(), "hierarchy-view:incoming-calls");
-    expect(main.view?.element.querySelector(".hierarchy-view-name")?.textContent).toBe(name);
+    assert.equal(main.view?.element.querySelector(".hierarchy-view-name")?.textContent, name);
   }
 
   function expectLookup(service) {
     const lookup = service.activeSessionsForEditor;
-    expect(lookup).toHaveBeenCalledTimes(1);
-    const [target, { signal }] = lookup.calls.mostRecent().args;
-    expect(target).toBe(editor);
-    expect(signal.aborted).toBeTrue();
+    assert.equal(lookup.mock.callCount(), 1);
+    const [target, { signal }] = lookup.mock.calls.at(-1).arguments;
+    assert.equal(target, editor);
+    assert.equal(signal.aborted, true);
   }
-  it("restores the earlier live hub when the latest provider withdraws", async () => {
-    const older = provide("older");
-    const newer = provide("newer");
+  it("restores the earlier live hub when the latest provider withdraws", async (t) => {
+    const older = provide(t, "older");
+    const newer = provide(t, "newer");
     newer.lease.dispose();
     await show("older");
     expectLookup(older.service);
-    expect(newer.session.request).not.toHaveBeenCalled();
+    assert.equal(newer.session.request.mock.callCount(), 0);
   });
-  it("retains the latest hub when an earlier provider withdraws", async () => {
-    const older = provide("older");
-    const newer = provide("newer");
+  it("retains the latest hub when an earlier provider withdraws", async (t) => {
+    const older = provide(t, "older");
+    const newer = provide(t, "newer");
     older.lease.dispose();
     await show("newer");
     expectLookup(newer.service);
-    expect(older.session.request).not.toHaveBeenCalled();
+    assert.equal(older.session.request.mock.callCount(), 0);
   });
-  it("uses the latest hub for an ordinary hierarchy command", async () => {
-    const older = provide("older");
-    const newer = provide("newer");
+  it("uses the latest hub for an ordinary hierarchy command", async (t) => {
+    const older = provide(t, "older");
+    const newer = provide(t, "newer");
     await show("newer");
     expectLookup(newer.service);
-    expect(older.session.request).not.toHaveBeenCalled();
+    assert.equal(older.session.request.mock.callCount(), 0);
   });
 
-  it("routes commands started during IDE provider retirement to the earlier live hub", async () => {
-    const older = provide("older");
-    const retiring = makeProvider("retiring");
+  it("routes commands started during IDE provider retirement to the earlier live hub", async (t) => {
+    const older = provide(t, "older");
+    const retiring = makeProvider(t, "retiring");
     const hub = lumine.packages.serviceHub;
     const activation = { registrations: new CompositeDisposable() };
     const trigger = "spec.before-hierarchy-provider";
@@ -137,28 +147,28 @@ describe("Hierarchy View independent service edges", () => {
     activation.registrations.dispose();
     await duringRetirement;
 
-    expect(retiring.service.activeSessionsForEditor).not.toHaveBeenCalled();
-    expect(older.session.request).toHaveBeenCalledTimes(1);
-    expect(main.view.root.item.name).toBe("older");
+    assert.equal(retiring.service.activeSessionsForEditor.mock.callCount(), 0);
+    assert.equal(older.session.request.mock.callCount(), 1);
+    assert.equal(main.view.root.item.name, "older");
   });
 
-  it("keeps an existing tree on its preparing hub and aborts its work when that hub retires", async () => {
-    const older = provide("older");
+  it("keeps an existing tree on its preparing hub and aborts its work when that hub retires", async (t) => {
+    const older = provide(t, "older");
     await show("older");
-    older.session.request.and.callFake(() => new Promise(() => {}));
+    older.session.request.mock.mockImplementation(() => new Promise(() => {}));
     const view = main.view;
     const pending = view.expand(view.root);
-    const { signal } = older.session.request.calls.mostRecent().args[2];
+    const { signal } = older.session.request.mock.calls.at(-1).arguments[2];
 
-    const newer = provide("newer");
-    expect(signal.aborted).toBeFalse();
-    expect(view.root.item.name).toBe("older");
-    expect(newer.session.request).not.toHaveBeenCalled();
+    const newer = provide(t, "newer");
+    assert.equal(signal.aborted, false);
+    assert.equal(view.root.item.name, "older");
+    assert.equal(newer.session.request.mock.callCount(), 0);
 
     older.lease.dispose();
-    expect(signal.aborted).toBeTrue();
+    assert.equal(signal.aborted, true);
     await pending;
-    expect(view.root).toBeNull();
+    assert.equal(view.root, null);
     await show("newer");
   });
 });
