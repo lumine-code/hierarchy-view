@@ -6,10 +6,6 @@ const { pathToFileURL } = require("node:url");
 
 describe("Hierarchy requests across a None round trip", () => {
   let main, editor, grammar, edge, root, session, service;
-  const held = () => {
-    let resolve;
-    return { promise: new Promise((done) => (resolve = done)), resolve: (value) => resolve(value) };
-  };
   const flush = async () => {
     for (let index = 0; index < 12; index++) await Promise.resolve();
   };
@@ -51,7 +47,7 @@ describe("Hierarchy requests across a None round trip", () => {
   }
   for (const embedded of [false, true]) {
     it(`retires pending session discovery for ${embedded ? "an embedded" : "a file"} editor before a fresh command`, async () => {
-      const discovery = held();
+      const discovery = Promise.withResolvers();
       service.activeSessionsForEditor.mock.mockImplementation(
         globalThis.mockResult.sequence([discovery.promise, Promise.resolve([session])]),
       );
@@ -86,7 +82,7 @@ describe("Hierarchy requests across a None round trip", () => {
     });
   }
   it("drops an old prepare result while a new command completes before it", async () => {
-    const response = held();
+    const response = Promise.withResolvers();
     session.request.mock.mockImplementation(
       globalThis.mockResult.sequence([response.promise, Promise.resolve([root])]),
     );
@@ -105,7 +101,7 @@ describe("Hierarchy requests across a None round trip", () => {
     assert.equal(main.view.root.item.name, "fresh");
   });
   it("clears loading and ignores a pending result after the source mode changes", async () => {
-    const preparing = held();
+    const preparing = Promise.withResolvers();
     session.request.mock.mockImplementation(globalThis.mockResult.value(preparing.promise));
     const obsolete = main.showHierarchy("call", "up");
     const view = main.view;
