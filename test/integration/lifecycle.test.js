@@ -140,7 +140,7 @@ describe("Hierarchy View request ownership", () => {
     assert.equal(view.root.leaf, true);
     assert.deepEqual(view.root.children, []);
     assert.deepEqual(
-      session.request.mock.calls.map((call) => call.arguments).map((args) => args[0]),
+      globalThis.callArgs(session.request).map((args) => args[0]),
       ["callHierarchy/incomingCalls", "callHierarchy/outgoingCalls"],
     );
   });

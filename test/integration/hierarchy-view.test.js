@@ -1,6 +1,5 @@
 const { describe, beforeEach, it, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -223,7 +222,7 @@ describe("hierarchy-view", () => {
       assert.deepEqual(restored.serialize(), state);
       assert.equal(restored.root, null);
       assert.equal(restored.session, null);
-      assert.ok(restored.element.querySelectorAll("li.hierarchy-view-entry").length === 0);
+      assert.equal(restored.element.querySelectorAll("li.hierarchy-view-entry").length, 0);
       assert.ok(restored.element.textContent.includes("No Types"));
       const empty = restored.element.querySelector(".panel-empty-state");
       assert.equal(empty.querySelector("background-tips .centered").textContent, "No Types");
@@ -309,7 +308,7 @@ describe("hierarchy-view", () => {
 
   it("lazily expands a node into its callers and caches the result", async () => {
     const view = await showIncoming();
-    assert.ok(requestCalls("callHierarchy/incomingCalls").length === 0);
+    assert.equal(requestCalls("callHierarchy/incomingCalls").length, 0);
 
     await expandRoot(view);
     assert.deepEqual(names(view), ["alpha", "beta", "gamma"]);
@@ -337,19 +336,11 @@ describe("hierarchy-view", () => {
 
     t.mock.method(lumine.workspace, "open", () => {});
     lumine.commands.dispatch(view.element, "core:confirm");
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        lumine.workspace.open.mock.calls,
-        [
-          targetPath,
-          {
-            initialLine: 0,
-            initialColumn: 9,
-            pending: true,
-          },
-        ],
-      ),
-    );
+    globalThis.assertCalledWith(lumine.workspace.open, targetPath, {
+      initialLine: 0,
+      initialColumn: 9,
+      pending: true,
+    });
   });
 
   it("reveals transient chrome for confirmation without scrolling the hierarchy", async (t) => {
@@ -389,10 +380,7 @@ describe("hierarchy-view", () => {
       await lumine.commands.dispatch(view.element, "core:confirm");
 
       assert.ok(open.mock.callCount() > 0);
-      assert.deepEqual(
-        reveal.mock.calls.map((call) => call.arguments),
-        [[list]],
-      );
+      assert.deepEqual(globalThis.callArgs(reveal), [[list]]);
       assert.equal(reveal.mock.calls.at(-1).result, true);
       assert.equal(controller.layer.classList.contains("is-revealed"), true);
       assert.deepEqual([list.scrollTop, list.scrollLeft], position);
@@ -429,23 +417,17 @@ describe("hierarchy-view", () => {
         clientX: name.getBoundingClientRect().left + 1,
       }),
     );
-    assert.deepEqual(
-      reveal.mock.calls.map((call) => call.arguments),
-      [[view.list]],
-    );
-    assert.deepEqual(
-      open.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(reveal), [[view.list]]);
+    assert.deepEqual(globalThis.callArgs(open), [
       [
-        [
-          originPath,
-          {
-            initialLine: 0,
-            initialColumn: 9,
-            pending: true,
-          },
-        ],
+        originPath,
+        {
+          initialLine: 0,
+          initialColumn: 9,
+          pending: true,
+        },
       ],
-    );
+    ]);
     assert.deepEqual([view.list.scrollTop, view.list.scrollLeft], position);
   });
 
@@ -464,17 +446,11 @@ describe("hierarchy-view", () => {
     };
     clickCaret();
     await waitFor(() => view.list.querySelectorAll("li.hierarchy-view-entry").length === 3);
-    assert.deepEqual(
-      reveal.mock.calls.map((call) => call.arguments),
-      [[view.list]],
-    );
+    assert.deepEqual(globalThis.callArgs(reveal), [[view.list]]);
     reveal.mock.resetCalls();
     clickCaret();
     assert.equal(view.list.querySelectorAll("li.hierarchy-view-entry").length, 1);
-    assert.deepEqual(
-      reveal.mock.calls.map((call) => call.arguments),
-      [[view.list]],
-    );
+    assert.deepEqual(globalThis.callArgs(reveal), [[view.list]]);
     reveal.mock.resetCalls();
     view.render();
     assert.equal(reveal.mock.callCount(), 0);
