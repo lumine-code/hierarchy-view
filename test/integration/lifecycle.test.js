@@ -58,6 +58,40 @@ describe("Hierarchy View request ownership", () => {
 
   const children = (name = "late child") => [{ from: { ...root, name }, fromRanges: [] }];
 
+  it("keeps live siblings, icons and selection when a neighboring branch changes", async (t) => {
+    const view = await showRoot();
+    session.request.mock.mockImplementation(
+      globalThis.mockResult.resolve([...children("first"), ...children("second")]),
+    );
+    await view.expand(view.root);
+    const [first, second] = view.root.children;
+    view.select(second.id);
+    const entry = (node) => view.tree.querySelector(`li[data-id="${node.id}"]`);
+    const original = entry(second);
+    const originalIcon = original.querySelector(".hierarchy-view-name");
+    const mount = t.mock.method(view, "renderNode");
+    session.request.mock.mockImplementation(globalThis.mockResult.resolve(children("child")));
+    await view.expand(first);
+    assert.equal(entry(second), original);
+    assert.equal(original.querySelector(".hierarchy-view-name"), originalIcon);
+    assert.equal(original.classList.contains("selected"), true);
+    assert.equal(entry(first).getAttribute("aria-expanded"), "true");
+    assert.equal(mount.mock.callCount(), 1);
+    view.collapse(first);
+    assert.equal(entry(second), original);
+    assert.equal(original.classList.contains("selected"), false);
+    assert.equal(entry(first).getAttribute("aria-expanded"), "false");
+    assert.equal(mount.mock.callCount(), 1);
+    session.request.mock.mockImplementation(globalThis.mockResult.resolve([]));
+    await view.expand(second);
+    assert.equal(entry(second), original);
+    assert.equal(original.hasAttribute("aria-expanded"), false);
+    assert.ok(original.classList.contains("list-item"));
+    view.showItem(session, { ...root, name: "replacement" }, "call", "up");
+    assert.equal(original.isConnected, false);
+    assert.equal(view.tree.querySelector(".hierarchy-view-name").textContent, "replacement");
+  });
+
   it("does not render or recreate icon subscriptions after a pending expansion is closed", async (t) => {
     const view = await showRoot();
     const response = Promise.withResolvers();
