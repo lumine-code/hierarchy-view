@@ -31,6 +31,8 @@
 .hierarchy-view-list {
   flex: 1;
   overflow: auto;
+  /* Use the opaque host color for independent scrolling and subpixel text. */
+  background-color: rgb(from var(--tree-view-background-color) r g b / round(down, alpha, 1));
   padding: 0 10px 0 5px;
 }
 
